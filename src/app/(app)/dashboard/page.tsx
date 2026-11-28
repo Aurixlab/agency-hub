@@ -3,13 +3,14 @@
 import { apiCall, useFetch } from '@/hooks/useFetch';
 import { Task } from '@/types';
 import {
-  RefreshCw, Check, CheckCircle2, ChevronDown, ChevronRight, ArrowRight, ListTodo, Users, CalendarClock,
+  RefreshCw, Check, CheckCircle2, ChevronDown, ChevronRight, ArrowRight, ListTodo, Users, CalendarClock, Plus,
 } from 'lucide-react';
 import { format, formatDistanceToNow, subDays } from 'date-fns';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import TaskDetailModal from '@/components/TaskDetailModal';
+import NewTaskModal, { type ProjectChoice } from '@/components/NewTaskModal';
 import {
   dueBucket, dueLabel, dueDay, finalStatusOf, finishedAt, greetingFor, headlineFor,
   summarizeFocus, uniqueTasks, weekMessage,
@@ -35,12 +36,14 @@ export default function DashboardPage() {
   const { data: standaloneTasks, refetch: refetchStandalone } = useFetch<Task[]>('/api/tasks?standalone=true');
   const { data: allTasks, loading: loadingAll, refetch: refetchAll } = useFetch<Task[]>('/api/tasks');
   const { data: users } = useFetch<any[]>('/api/users', { pollInterval: false });
+  const { data: projects } = useFetch<ProjectChoice[]>('/api/projects', { pollInterval: false });
   const [user, setUser] = useState<any>(null);
   const [now, setNow] = useState<Date | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [laterOpen, setLaterOpen] = useState(false);
   const [allOpen, setAllOpen] = useState(false);
+  const [showNew, setShowNew] = useState(false);
   // Tasks being completed: hidden straight away so the list reacts instantly.
   const [completing, setCompleting] = useState<Set<string>>(new Set());
 
@@ -110,6 +113,12 @@ export default function DashboardPage() {
     ), { duration: 6000 });
   };
 
+  const taskCreated = async () => {
+    setShowNew(false);
+    setNow(new Date());
+    await Promise.all([refetchTasks(), refetchStandalone(), refetchAll()]);
+  };
+
   const firstName = user?.name?.split(' ')[0];
   const nextUp = summary?.nextUp ?? null;
   const groups = summary
@@ -137,10 +146,16 @@ export default function DashboardPage() {
             {summary ? headlineFor(summary) : ''}
           </p>
         </div>
-        <button onClick={refetchEverything} className="btn-secondary btn-sm self-start sm:self-auto" title="Refresh">
-          <RefreshCw className="w-3.5 h-3.5" />
-          Refresh
-        </button>
+        <div className="flex flex-wrap gap-2 self-start">
+          <button onClick={refetchEverything} className="btn-secondary btn-sm" title="Refresh">
+            <RefreshCw className="w-3.5 h-3.5" />
+            Refresh
+          </button>
+          {/* Waits for the signed-in user and the user list, so the default assignee is always right. */}
+          <button onClick={() => setShowNew(true)} disabled={!user?.id || !users || !projects} className="btn-primary btn-sm">
+            <Plus className="w-4 h-4" /> Add Task
+          </button>
+        </div>
       </header>
 
       {/* Start here */}
@@ -320,6 +335,16 @@ export default function DashboardPage() {
           users={users ?? []}
           onClose={() => setSelectedTaskId(null)}
           onUpdated={() => { setSelectedTaskId(null); refetchEverything(); }}
+        />
+      )}
+
+      {showNew && (
+        <NewTaskModal
+          users={(users ?? []).filter(u => !u.disabled)}
+          defaultAssigneeId={user.id}
+          projects={projects ?? []}
+          onClose={() => setShowNew(false)}
+          onCreated={taskCreated}
         />
       )}
     </div>

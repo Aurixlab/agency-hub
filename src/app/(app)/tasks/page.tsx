@@ -6,9 +6,7 @@ import { Plus, ListTodo, RefreshCw, X, Circle, Clock, CheckCircle2 } from 'lucid
 import { useState } from 'react';
 import { format, isBefore } from 'date-fns';
 import toast from 'react-hot-toast';
-
-const STATUSES = ['Backlog', 'In Progress', 'Done'] as const;
-type Status = typeof STATUSES[number];
+import NewTaskModal, { AssigneePicker, STATUSES, type Status } from '@/components/NewTaskModal';
 
 const statusIcon: Record<Status, React.ReactNode> = {
   'Backlog':     <Circle className="w-4 h-4 text-surface-400" />,
@@ -269,51 +267,6 @@ function TaskCard({ task, onEdit, onStatusChange, onDelete }: {
   );
 }
 
-// ================== ASSIGNEE PICKER (shared) ==================
-function AssigneePicker({ users, selected, onChange }: {
-  users: User[];
-  selected: string[];
-  onChange: (ids: string[]) => void;
-}) {
-  const toggle = (id: string) =>
-    onChange(selected.includes(id) ? selected.filter(x => x !== id) : [...selected, id]);
-
-  return (
-    <div>
-      <label className="label">Assignees</label>
-      <div className="flex flex-wrap gap-1.5 p-2 rounded-lg border border-surface-300 dark:border-surface-700 min-h-[40px]">
-        {selected.length === 0 && (
-          <span className="text-xs text-surface-400 py-0.5">No one assigned</span>
-        )}
-        {selected.map(id => {
-          const u = users.find(u => u.id === id);
-          return u ? (
-            <span
-              key={id}
-              onClick={() => toggle(id)}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand-100 dark:bg-brand-900/40 text-brand-800 dark:text-brand-200 text-xs cursor-pointer hover:bg-brand-200 dark:hover:bg-brand-800/40"
-            >
-              {u.name} <X className="w-3 h-3" />
-            </span>
-          ) : null;
-        })}
-      </div>
-      <div className="flex flex-wrap gap-1 mt-1.5">
-        {users.filter(u => !selected.includes(u.id)).map(u => (
-          <button
-            key={u.id}
-            type="button"
-            onClick={() => toggle(u.id)}
-            className="px-2 py-0.5 rounded text-xs bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-400 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors"
-          >
-            + {u.name}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // ================== TASK EDIT CARD ==================
 function TaskEditCard({ task, users, onDone, onCancel }: {
   task: Task;
@@ -398,122 +351,6 @@ function TaskEditCard({ task, users, onDone, onCancel }: {
         <button onClick={handleSave} disabled={saving} className="btn-primary btn-sm text-xs">
           {saving ? 'Saving...' : 'Save'}
         </button>
-      </div>
-    </div>
-  );
-}
-
-// ================== NEW TASK MODAL ==================
-function NewTaskModal({ users, onClose, onCreated }: {
-  users: User[];
-  onClose: () => void;
-  onCreated: () => void;
-}) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [status, setStatus] = useState<Status>('Backlog');
-  const [priority, setPriority] = useState('NONE');
-  const [dueDate, setDueDate] = useState('');
-  const [doneDate, setDoneDate] = useState('');
-  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
-  const [creating, setCreating] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) return;
-    if (!dueDate) { toast.error('Due date is required'); return; }
-    setCreating(true);
-    const { error } = await apiCall('/api/tasks', {
-      method: 'POST',
-      body: JSON.stringify({
-        title, description, status, priority,
-        assigneeIds,
-        dueDate: dueDate || null,
-        doneDate: doneDate || null,
-      }),
-    });
-    if (error) toast.error(error);
-    else { toast.success('Task created!'); onCreated(); }
-    setCreating(false);
-  };
-
-  return (
-    <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="card p-6 w-full max-w-md max-h-[90vh] overflow-y-auto animate-slide-up" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold text-surface-900 dark:text-white">New Task</h2>
-          <button onClick={onClose} className="p-1 rounded hover:bg-surface-100 dark:hover:bg-surface-800">
-            <X className="w-4 h-4 text-surface-500" />
-          </button>
-        </div>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="label">Title *</label>
-            <input
-              value={title}
-              onChange={e => setTitle(e.target.value)}
-              className="input"
-              placeholder="What needs to be done?"
-              autoFocus
-              required
-            />
-          </div>
-          <div>
-            <label className="label">Description</label>
-            <textarea
-              value={description}
-              onChange={e => setDescription(e.target.value)}
-              className="input min-h-[72px]"
-              placeholder="Optional details..."
-            />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="label">Status</label>
-              <select value={status} onChange={e => setStatus(e.target.value as Status)} className="select">
-                {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="label">Priority</label>
-              <select value={priority} onChange={e => setPriority(e.target.value)} className="select">
-                <option value="NONE">None</option>
-                <option value="LOW">Low</option>
-                <option value="MEDIUM">Medium</option>
-                <option value="HIGH">High</option>
-                <option value="URGENT">Urgent</option>
-              </select>
-            </div>
-          </div>
-          <AssigneePicker users={users} selected={assigneeIds} onChange={setAssigneeIds} />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="label">Due Date *</label>
-              <input
-                type="date"
-                value={dueDate}
-                onChange={e => setDueDate(e.target.value)}
-                className="input"
-                required
-              />
-            </div>
-            <div>
-              <label className="label">Done Date</label>
-              <input
-                type="date"
-                value={doneDate}
-                onChange={e => setDoneDate(e.target.value)}
-                className="input"
-              />
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
-            <button type="submit" disabled={creating} className="btn-primary">
-              {creating ? 'Creating...' : 'Create Task'}
-            </button>
-          </div>
-        </form>
       </div>
     </div>
   );

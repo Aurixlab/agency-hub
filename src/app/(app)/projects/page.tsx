@@ -2,7 +2,7 @@
 
 import { useFetch, apiCall } from '@/hooks/useFetch';
 import { Project, Template } from '@/types';
-import { Plus, FolderKanban, RefreshCw, Trash2, RotateCcw, Search, X } from 'lucide-react';
+import { Plus, FolderKanban, RefreshCw, Trash2, RotateCcw, Search, X, ChevronDown, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { format } from 'date-fns';
@@ -10,7 +10,10 @@ import toast from 'react-hot-toast';
 
 export default function ProjectsPage() {
   const { data: projects, loading, refetch } = useFetch<Project[]>('/api/projects');
+  const { data: archived, refetch: refetchArchived } = useFetch<Project[]>('/api/projects?archived=true');
   const { data: templates } = useFetch<Template[]>('/api/templates');
+  const { data: me } = useFetch<any>('/api/auth/me', { pollInterval: false });
+  const [archivedOpen, setArchivedOpen] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [newName, setNewName] = useState('');
   const [newClient, setNewClient] = useState('');
@@ -87,6 +90,15 @@ export default function ProjectsPage() {
     const { error } = await apiCall(`/api/projects/${id}`, { method: 'DELETE' });
     if (error) toast.error(error);
     else { toast.success('Project moved to trash'); refetch(); }
+  };
+
+  const handleRestore = async (id: string) => {
+    const { error } = await apiCall(`/api/projects/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'active' }),
+    });
+    if (error) toast.error(error);
+    else { toast.success('Project restored'); refetch(); refetchArchived(); }
   };
 
   const closeModal = () => {
@@ -323,6 +335,40 @@ export default function ProjectsPage() {
             </Link>
           ))}
         </div>
+      )}
+
+      {/* Archived: kept, but out of the way */}
+      {archived && archived.length > 0 && (
+        <section className="rounded-xl border border-surface-200/70 dark:border-surface-800/70">
+          <button
+            onClick={() => setArchivedOpen(o => !o)}
+            aria-expanded={archivedOpen}
+            className="flex w-full items-center gap-2 px-5 py-3.5 text-left text-sm text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-surface-100 transition-colors"
+          >
+            {archivedOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+            <span className="font-medium">Archived ({archived.length})</span>
+          </button>
+          {archivedOpen && (
+            <ul className="divide-y divide-surface-100 dark:divide-surface-800/70 border-t border-surface-100 dark:border-surface-800/70">
+              {archived.map(project => (
+                <li key={project.id} className="flex items-center gap-3 px-5 py-3 hover:bg-surface-50 dark:hover:bg-surface-800/50 transition-colors">
+                  <Link href={`/projects/${project.id}`} className="flex-1 min-w-0">
+                    <p className="text-sm text-surface-600 dark:text-surface-400 truncate">{project.name}</p>
+                    <p className="text-xs text-surface-500 mt-0.5 truncate">
+                      {project.clientName ? `${project.clientName} · ` : ''}{project._count?.tasks || 0} tasks
+                    </p>
+                  </Link>
+                  {me?.role === 'ADMIN' && (
+                    <button onClick={() => handleRestore(project.id)} className="btn-ghost btn-sm flex-shrink-0">
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Restore
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
     </div>
   );

@@ -9,9 +9,13 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const includeDeleted = searchParams.get('includeDeleted') === 'true' && session.role === 'ADMIN';
+  const archivedOnly = searchParams.get('archived') === 'true';
 
+  // Archived projects are left out unless asked for. The admin includeDeleted view still returns everything.
   const projects = await prisma.project.findMany({
-    where: includeDeleted ? {} : { deletedAt: null },
+    where: archivedOnly
+      ? { status: 'archived', deletedAt: null }
+      : includeDeleted ? {} : { deletedAt: null, status: { not: 'archived' } },
     include: {
       _count: { select: { tasks: { where: { deletedAt: null } } } },
       template: { select: { name: true, icon: true, color: true } },

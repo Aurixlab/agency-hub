@@ -20,7 +20,7 @@ export async function GET(request: Request) {
       orderBy: [{ orderIndex: 'asc' }, { createdAt: 'desc' }],
     }),
     prisma.project.findMany({
-      where: { deletedAt: null },
+      where: { deletedAt: null, status: { not: 'archived' } },
       include: {
         _count: { select: { tasks: { where: { deletedAt: null } } } },
         template: { select: { name: true, icon: true, color: true } },

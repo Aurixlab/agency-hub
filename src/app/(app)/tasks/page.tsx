@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { format, isBefore } from 'date-fns';
 import toast from 'react-hot-toast';
 import NewTaskModal, { AssigneePicker, STATUSES, type Status } from '@/components/NewTaskModal';
+import { finalStatusOf } from '@/lib/dashboard-focus';
 
 const statusIcon: Record<Status, React.ReactNode> = {
   'Backlog':     <Circle className="w-4 h-4 text-surface-400" />,
@@ -173,7 +174,8 @@ function TaskCard({ task, onEdit, onStatusChange, onDelete }: {
   onStatusChange: (status: string) => void;
   onDelete: () => void;
 }) {
-  const isOverdue = task.dueDate && isBefore(new Date(task.dueDate), new Date()) && task.status !== 'Done';
+  const isDone = task.status === finalStatusOf(task);
+  const isOverdue = task.dueDate && isBefore(new Date(task.dueDate), new Date()) && !isDone;
   const currentIndex = STATUSES.indexOf(task.status as Status);
   const nextStatus = currentIndex < STATUSES.length - 1 ? STATUSES[currentIndex + 1] : null;
   const prevStatus = currentIndex > 0 ? STATUSES[currentIndex - 1] : null;
@@ -187,7 +189,7 @@ function TaskCard({ task, onEdit, onStatusChange, onDelete }: {
       <div className="flex items-start justify-between gap-2">
         <p
           className={`text-sm font-medium leading-snug cursor-pointer hover:text-brand-600 dark:hover:text-brand-400 transition-colors ${
-            task.status === 'Done' ? 'line-through text-surface-400' : 'text-surface-900 dark:text-white'
+            isDone ? 'line-through text-surface-400' : 'text-surface-900 dark:text-white'
           }`}
           onClick={onEdit}
         >
